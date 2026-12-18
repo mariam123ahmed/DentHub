@@ -4,6 +4,9 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '../db';
 import { requireRole } from '../auth';
+import { cancellationProblem, slotProblem } from '../bookingRules';
+
+class SlotTakenError extends Error {}
 
 export async function bookAppointmentAction(formData: FormData) {
   const user = await requireRole('PATIENT');
@@ -16,8 +19,9 @@ export async function bookAppointmentAction(formData: FormData) {
   }
 
   const slot = await prisma.slot.findUnique({ where: { id: slotId }, include: { section: true } });
-  if (!slot || slot.status !== 'OPEN' || slot.booked >= slot.capacity || slot.startsAt < new Date()) {
-    redirect('/patient/book?error=' + encodeURIComponent('That slot is no longer available. Please pick another one.'));
+  const slotError = slotProblem(slot);
+  if (!slot || slotError) {
+    redirect('/patient/book?error=' + encodeURIComponent(slotError ?? 'That slot is no longer available. Please pick another one.'));
   }
 
   const clash = await prisma.appointment.findFirst({
@@ -27,14 +31,20 @@ export async function bookAppointmentAction(formData: FormData) {
     redirect('/patient/book?error=' + encodeURIComponent('You already have an appointment at that time.'));
   }
 
+  try {
   await prisma.$transaction(async (tx) => {
+    // Atomic, conditional increment: two patients cannot both take the last place (no overbooking).
+    const claimed = await tx.slot.updateMany({
+      where: { id: slotId, status: 'OPEN', booked: { lt: slot.capacity } },
+      data: { booked: { increment: 1 } }
+    });
+    if (claimed.count !== 1) throw new SlotTakenError();
+    const updated = await tx.slot.findUniqueOrThrow({ where: { id: slotId } });
+    if (updated.booked >= updated.capacity) {
+      await tx.slot.update({ where: { id: slotId }, data: { status: 'FULL' } });
+    }
     const appointment = await tx.appointment.create({
       data: { slotId, patientId: user.id, reason: reason || null, status: 'BOOKED' }
-    });
-    const nextBooked = slot.booked + 1;
-    await tx.slot.update({
-      where: { id: slotId },
-      data: { booked: nextBooked, status: nextBooked >= slot.capacity ? 'FULL' : 'OPEN' }
     });
     await tx.notification.create({
       data: {
@@ -51,6 +61,12 @@ export async function bookAppointmentAction(formData: FormData) {
       data: { actorId: user.id, action: 'BOOK_APPOINTMENT', entity: 'Appointment', entityId: appointment.id }
     });
   });
+  } catch (err) {
+    if (err instanceof SlotTakenError) {
+      redirect('/patient/book?error=' + encodeURIComponent('That slot was just taken. Please pick another one.'));
+    }
+    throw err;
+  }
 
   revalidatePath('/patient');
   revalidatePath('/patient/appointments');
@@ -69,24 +85,16 @@ export async function cancelAppointmentAction(formData: FormData) {
   if (!appointment || appointment.patientId !== user.id) {
     redirect('/patient/appointments?error=' + encodeURIComponent('That booking could not be found.'));
   }
-  if (appointment.status !== 'BOOKED') {
-    redirect('/patient/appointments?error=' + encodeURIComponent('Only an active booking can be cancelled.'));
-  }
-
   const previousCancellations = await prisma.appointment.count({
     where: { patientId: user.id, status: 'CANCELLED' }
   });
-  if (previousCancellations >= 2) {
-    redirect(
-      '/patient/appointments?error=' +
-        encodeURIComponent('Cancellation refused: you have already cancelled two bookings (LF-09.4). Contact the section administrator.')
-    );
-  }
-  if (appointment.studentId) {
-    redirect(
-      '/patient/appointments?error=' +
-        encodeURIComponent('Cancellation refused: a dental student is already assigned to this appointment.')
-    );
+  const cancelError = cancellationProblem({
+    status: appointment.status,
+    studentId: appointment.studentId,
+    previousCancellations
+  });
+  if (cancelError) {
+    redirect('/patient/appointments?error=' + encodeURIComponent(cancelError));
   }
 
   await prisma.$transaction(async (tx) => {
