@@ -10,6 +10,16 @@ English locale is one click away from the header switch labelled العربية 
 
 CSE251 Software Engineering, Faculty of Computer Science & Engineering, Academic Year 2026-2027.
 
+| | |
+|---|---|
+| Repository | https://github.com/mariam123ahmed/DentHub |
+| Live site | https://denthub-navy.vercel.app |
+| Clickable prototype | https://denthub-navy.vercel.app/prototype/ |
+| Demo video (Arabic) | https://denthub-navy.vercel.app/video/denthub-demo-ar.mp4 |
+| Demo video (English) | https://denthub-navy.vercel.app/video/denthub-demo-en.mp4 |
+
+Members contribute through pull requests, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Team
 
 | Student ID | Team member | Role | Subsystem |
@@ -181,7 +191,8 @@ index in PostgreSQL is defined there, and each migration under `prisma/migration
 from that file. Nothing in the database is created or altered by hand.
 
 The committed history is: `init`, `arabic_clinical_copy`, `arabic_notifications`,
-`arabic_rooms_reasons`, `arabic_case_symptoms`, `arabic_report_text`, `arabic_profile_free_text`.
+`arabic_rooms_reasons`, `arabic_case_symptoms`, `arabic_report_text`, `arabic_profile_free_text`,
+`section_arabic_columns`, `post_pm2_reset_images_claims`.
 
 ## Progressive web app
 
@@ -284,6 +295,8 @@ LOCALE=ar SHOT_DIR=docs/screenshots/ar node scripts/shoot.mjs
 | `npm run build` | Production build |
 | `npm run start` | Production server |
 | `npm run db:seed` | Load the demo data |
+| `npm run db:migrate` | Apply the committed migrations |
+| `npm test` | Run the unit tests in `tests/` |
 | `node scripts/shoot.mjs` | Capture one screenshot per page, `LOCALE` and `SHOT_DIR` control the language and the destination |
 | `node scripts/check-mobile.mjs` | Responsive overflow audit and PWA verification at 390px and 768px |
 | `node scripts/check-offline.mjs` | Kills the server and confirms the offline page is served |
