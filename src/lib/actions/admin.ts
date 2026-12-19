@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '../db';
 import { requireRole } from '../auth';
+import { clinicDateTime } from '../cairoTime';
 
 const COMMISSION_RATE = 0.15;
 
@@ -52,8 +53,9 @@ export async function createSlotAction(formData: FormData) {
     redirect('/admin/slots?error=' + encodeURIComponent('Section, date and time are required.'));
   }
 
-  const startsAt = new Date(`${date}T${time}:00`);
-  if (Number.isNaN(startsAt.getTime())) {
+  // Times are entered in Cairo local time; the server runs in UTC (SS-03 fix).
+  const startsAt = clinicDateTime(date, time);
+  if (!startsAt) {
     redirect('/admin/slots?error=' + encodeURIComponent('That date and time could not be read.'));
   }
 
@@ -91,6 +93,20 @@ export async function cancelSlotAction(formData: FormData) {
           link: '/patient/book'
         }
       });
+      // LF-10.2 — the assigned student is told as well.
+      if (appointment.studentId) {
+        await tx.notification.create({
+          data: {
+            userId: appointment.studentId,
+            title: 'Appointment cancelled by the clinic',
+            titleAr: 'العيادة لغت الميعاد',
+            body: 'A clinic slot you were assigned to was cancelled. The patient has been asked to rebook.',
+            bodyAr: 'ميعاد في العيادة كنت متعيّن عليه اتلغى. المريض هيحجز ميعاد جديد.',
+            type: 'APPOINTMENT',
+            link: '/student/assignments'
+          }
+        });
+      }
     }
     await tx.auditLog.create({
       data: { actorId: admin.id, action: 'CANCEL_SLOT', entity: 'Slot', entityId: slotId }
