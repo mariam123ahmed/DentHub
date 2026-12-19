@@ -13,10 +13,9 @@ CSE251 Software Engineering, Faculty of Computer Science & Engineering, Academic
 | | |
 |---|---|
 | Repository | https://github.com/mariam123ahmed/DentHub |
-| Live site | https://denthub-navy.vercel.app |
-| Clickable prototype | https://denthub-navy.vercel.app/prototype/ |
-| Demo video (Arabic) | https://denthub-navy.vercel.app/video/denthub-demo-ar.mp4 |
-| Demo video (English) | https://denthub-navy.vercel.app/video/denthub-demo-en.mp4 |
+| Live site | https://denthub-seven.vercel.app |
+| Clickable prototype | https://denthub-seven.vercel.app/prototype/ |
+| Demo video | https://denthub-seven.vercel.app/video/denthub-demo-en.mp4 |
 
 Members contribute through pull requests, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -213,24 +212,21 @@ The committed history is: `init`, `arabic_clinical_copy`, `arabic_notifications`
 
 ## Demo video
 
-The submitted demo is a three minute walkthrough of the three portals, recorded twice: in Arabic
-with Arabic lower thirds, and in English.
+The demo of the integrated version (4:57, English narration) walks through the three roles, the
+features added after PM2, the backend code behind booking and service-claim detection, and three
+live database changes (a booking, a treatment plan with its claim check, and a slot edit):
 
-| Cut | Length | URL |
-|---|---|---|
-| Arabic | 2:58 | https://denthub-navy.vercel.app/video/denthub-demo-ar.mp4 |
-| English | 2:52 | https://denthub-navy.vercel.app/video/denthub-demo-en.mp4 |
+https://denthub-seven.vercel.app/video/denthub-demo-en.mp4
 
-Both files are 1080p H.264 with AAC audio, served as `video/mp4` with byte range support so they
-stream and seek in the browser. No sign-in is needed. They live in `public/video/` as
-`denthub-demo-ar.mp4` and `denthub-demo-en.mp4`.
+The file is 1080p H.264 with AAC audio in `public/video/denthub-demo-en.mp4`. The earlier Arabic
+walkthrough of the submitted version (`denthub-demo-ar.mp4`) is kept alongside it.
 
 ## Clickable prototype
 
 A standalone clickable prototype of all 25 screens ships with the project and is served by the
 app itself:
 
-https://denthub-navy.vercel.app/prototype/
+https://denthub-seven.vercel.app/prototype/
 
 It is plain HTML, CSS and JavaScript with no build step, Arabic and RTL by default with an English
 toggle, and it uses the same design system, fonts and copy as the application. The files live in
