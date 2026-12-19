@@ -1,6 +1,8 @@
 import { prisma } from '@/lib/db';
 import { requireRole } from '@/lib/auth';
 import { cancelSlotAction, createSlotAction } from '@/lib/actions/admin';
+import { updateSlotAction } from '@/lib/actions/scheduling';
+import { toClinicInputs } from '@/lib/cairoTime';
 import { Badge, Banner, Card, CardTitle, EmptyState, PageHeader, StatusBadge } from '@/components/ui';
 import ToothButton from '@/components/ToothButton';
 import { dayKey, fmtDayLong, fmtTime, sectionCode, sectionName, slotRoom } from '@/lib/format';
@@ -14,7 +16,7 @@ export default async function SlotsPage({
   searchParams: { ok?: string; error?: string };
 }) {
   await requireRole('ADMIN');
-  const { t } = getI18n();
+  const { t, locale } = getI18n();
 
   const [sections, slots] = await Promise.all([
     prisma.section.findMany({ where: { isActive: true }, orderBy: { name: 'asc' } }),
@@ -76,6 +78,20 @@ export default async function SlotsPage({
                           <Badge tone="info">{s.appointments[0].patient.fullName.split(' ')[0]}</Badge>
                         ) : null}
                         <StatusBadge status={s.status} />
+                        {s.status !== 'CANCELLED' ? (
+                          <details className="relative">
+                            <summary className="cursor-pointer text-[11.5px] font-semibold text-action">{locale === 'ar' ? 'تعديل' : 'Edit'}</summary>
+                            <form action={updateSlotAction} className="absolute end-0 z-10 mt-2 grid w-[240px] gap-2 rounded-2xl border border-line bg-white p-3 shadow-soft">
+                              <input type="hidden" name="slotId" value={s.id} />
+                              <input name="date" type="date" required defaultValue={toClinicInputs(s.startsAt).date} className="input py-1.5 text-[12.5px]" aria-label="Date" />
+                              <input name="time" type="time" required defaultValue={toClinicInputs(s.startsAt).time} className="input py-1.5 text-[12.5px]" aria-label="Time" />
+                              <input name="durationMin" type="number" min={15} max={240} defaultValue={s.durationMin} className="input py-1.5 text-[12.5px]" aria-label="Duration (min)" />
+                              <input name="capacity" type="number" min={Math.max(1, s.booked)} defaultValue={s.capacity} className="input py-1.5 text-[12.5px]" aria-label="Capacity" />
+                              <input name="room" defaultValue={s.room ?? ''} className="input py-1.5 text-[12.5px]" aria-label="Room" />
+                              <button type="submit" className="pill-line justify-self-start">{locale === 'ar' ? 'حفظ' : 'Save'}</button>
+                            </form>
+                          </details>
+                        ) : null}
                         {s.status !== 'CANCELLED' ? (
                           <form action={cancelSlotAction}>
                             <input type="hidden" name="slotId" value={s.id} />

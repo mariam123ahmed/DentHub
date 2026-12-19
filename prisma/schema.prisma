@@ -44,6 +44,12 @@ model User {
   auditEvents       AuditLog[]      @relation("AuditActor")
   verifiedPatients  PatientProfile[] @relation("IdentityVerifier")
   verifiedPayments  Payment[]       @relation("PaymentVerifier")
+  // Post-PM2 additions: password reset (LF-02.3), dental images (HF-06), service claims (HF-23)
+  passwordChangedAt DateTime?
+  resetTokens       PasswordResetToken[]
+  dentalImages      DentalImage[]   @relation("PatientImages")
+  serviceClaims     ServiceClaim[]  @relation("ClaimPatient")
+  decidedClaims     ServiceClaim[]  @relation("ClaimDecider")
 
   @@index([role])
 }
@@ -109,6 +115,9 @@ model StudentProfile {
   subscriptionStatus String   @default("TRIAL")
   trialEndsAt        DateTime?
   subscriptionEndsAt DateTime?
+  // HF-21 renewal request awaiting admin confirmation of the transfer reference
+  subscriptionRequestRef String?
+  subscriptionRequestedAt DateTime?
 
   ratingSum       Int      @default(0)
   ratingCount     Int      @default(0)
@@ -206,6 +215,7 @@ model PatientCase {
 
   assignment  CaseAssignment?
   plan        TreatmentPlan?
+  images      DentalImage[]
 
   @@index([status, sectionId])
 }
@@ -243,6 +253,7 @@ model TreatmentPlan {
 
   sessions         TreatmentSession[]
   payments         Payment[]
+  claim            ServiceClaim?
 }
 
 model TreatmentSession {
@@ -364,4 +375,60 @@ model AuditLog {
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// SS-01 LF-02.3: single-use, time-limited password reset tokens (only the SHA-256 hash is stored)
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// SS-02 HF-06: dental photographs and X-rays, stored in PostgreSQL (no paid file storage)
+model DentalImage {
+  id        String       @id @default(cuid())
+  patientId String
+  patient   User         @relation("PatientImages", fields: [patientId], references: [id], onDelete: Cascade)
+  caseId    String?
+  case      PatientCase? @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  kind      String       // PHOTO | XRAY
+  fileName  String
+  mimeType  String
+  sizeBytes Int
+  data      Bytes
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@index([patientId])
+  @@index([caseId])
+}
+
+// SS-09 HF-23: every new treatment plan is a service claim checked against the patient's history
+model ServiceClaim {
+  id               String        @id @default(cuid())
+  planId           String        @unique
+  plan             TreatmentPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  patientId        String
+  patient          User          @relation("ClaimPatient", fields: [patientId], references: [id])
+  studentId        String
+  service          String
+  status           String        @default("CLEAR") // CLEAR | FLAGGED | APPROVED | REJECTED
+  matchScore       Float         @default(0)
+  matchedSessionId String?
+  flagReason       String?
+  decisionNote     String?
+  decidedById      String?
+  decidedBy        User?         @relation("ClaimDecider", fields: [decidedById], references: [id])
+  decidedAt        DateTime?
+  createdAt        DateTime      @default(now())
+
+  @@index([status])
+  @@index([patientId])
 }
