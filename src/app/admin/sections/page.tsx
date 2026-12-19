@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db';
 import { requireRole } from '@/lib/auth';
 import { createSectionAction, toggleSectionAction } from '@/lib/actions/admin';
+import { updateSectionAction } from '@/lib/actions/scheduling';
 import { Banner, Badge, Card, CardTitle, PageHeader, StatusBadge } from '@/components/ui';
 import ToothButton from '@/components/ToothButton';
 import { sectionCode, sectionDescription, sectionName } from '@/lib/format';
@@ -14,7 +15,7 @@ export default async function SectionsPage({
   searchParams: { ok?: string; error?: string };
 }) {
   await requireRole('ADMIN');
-  const { t } = getI18n();
+  const { t, locale } = getI18n();
 
   const sections = await prisma.section.findMany({
     include: {
@@ -81,6 +82,16 @@ export default async function SectionsPage({
                           {s.isActive ? t['as.close'] : t['as.reopen']}
                         </button>
                       </form>
+                      <details className="mt-1 text-start">
+                        <summary className="cursor-pointer text-[11.5px] font-semibold text-action">{locale === 'ar' ? 'تعديل' : 'Edit'}</summary>
+                        <form action={updateSectionAction} className="mt-2 grid min-w-[220px] gap-2">
+                          <input type="hidden" name="sectionId" value={s.id} />
+                          <input name="name" defaultValue={s.name} required className="input py-1.5 text-[12.5px]" aria-label="Name" />
+                          <input name="description" defaultValue={s.description ?? ''} className="input py-1.5 text-[12.5px]" aria-label="Description" />
+                          <input name="capacity" type="number" min={1} max={500} defaultValue={s.capacity} className="input py-1.5 text-[12.5px]" aria-label="Capacity" />
+                          <button type="submit" className="pill-line justify-self-start">{locale === 'ar' ? 'حفظ' : 'Save'}</button>
+                        </form>
+                      </details>
                     </td>
                   </tr>
                 ))}
